@@ -167,3 +167,9 @@ Tips:
 - The LLM can add facts that are not in the video, or get a definition wrong. Check anything important against the transcript.
 - Speaker names (diarization) are not supported yet.
 - Input is a local file. Download online videos first, for example with `yt-dlp`.
+
+## License
+
+Copyright © 2026 mrkuko. Licensed under the [GNU General Public License v3.0 or later](LICENSE).
+
+This covers the Vidimus code only. The models and tools you download (Whisper, Qwen4, llama.cpp) keep their own licenses.
