@@ -1,3 +1,4 @@
 faster-whisper>=1.2
 nvidia-cublas-cu12  # cublas64_12.dll for CTranslate2 on GPU
 httpx
+pillow

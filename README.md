@@ -41,6 +41,8 @@ python -m reelnotes /path/to/lecture.mp4             # any OS, from the repo fol
 | `--hint "Cisco, OSPF, VLAN"` | Domain words that help speech recognition spell technical terms |
 | `--no-frames` | Audio only: don't read the screen (faster) |
 | `--max-frames 150` | Cap on how many screen changes are read |
+| `--mask [START-END=]IMAGE` | Only watch and read the white area of a black/white image. Repeat it for different periods (see below). |
+| `--snapshot 45:00` | Save a full-size frame to paint a mask on, then exit |
 | `--redo notes` / `--redo all` | Ignore cached results |
 | `--transcribe-only` | Stop after the transcript |
 | `--llm-model PATH.gguf` | Use a different GGUF model |
@@ -57,6 +59,30 @@ python -m reelnotes /path/to/lecture.mp4             # any OS, from the repo fol
 
 With `--redo notes`, the transcript and screen reading are reused, so only the notes are rewritten.
 Requests for whole-document sections (a list of terms, review questions) go into the summary once, not into every part.
+
+### Masking part of the screen: `--mask`
+
+Screen recordings often show more than the content: a video-call grid, a chat, a clock. Each of these can trigger a
+"screen changed" frame or end up in a screenshot. A mask is a black-and-white image: **white = watch and read this area,
+black = ignore it.**
+
+1. Export a frame to paint on:
+   ```powershell
+   .\reelnotes.cmd lecture.mp4 --snapshot 45:00 --snapshot 1:20:00   # -> out/<video>/snapshots/*.png
+   ```
+2. In any image editor, paint the area you care about white and everything else black, then save it as PNG.
+   Any size works: the mask is stretched to the video's resolution.
+3. Pass it to the run. Use one mask for the whole video, or different masks for different time periods:
+   ```powershell
+   .\reelnotes.cmd lecture.mp4 --mask slides.png
+   .\reelnotes.cmd lecture.mp4 --mask 0:00-30:00=slides.png --mask 30:00-=simulator.png
+   .\reelnotes.cmd lecture.mp4 --mask 0:00-5:00=black.png --mask 5:00-=slides.png   # all black = skip that period
+   ```
+
+Times are `H:MM:SS`, `M:SS` or seconds. Leave out the start or end for "from the beginning" or "to the end".
+The first matching rule wins, and where none matches the whole frame is used. Screen changes are detected inside the
+white area only. The vision model and the screenshots in the notes get the frame cropped to it, which also makes
+screen reading faster (fewer image tokens). After you change the masks, the screen is read again automatically.
 
 ## How it works
 

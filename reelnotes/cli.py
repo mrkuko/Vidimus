@@ -11,7 +11,8 @@ import time
 from pathlib import Path
 
 from . import config
-from .frames import describe_frames
+from .frames import describe_frames, frame_name, grab_frame, load_cached
+from .masks import MaskRule, Masks, parse_time
 from .llm import LlamaServer
 from .media import probe
 from .notes import make_notes, ts, write_transcript_md
@@ -32,6 +33,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--focus", help='extra instructions for the notes, e.g. "focus on terms and exam questions"')
     ap.add_argument("--no-frames", action="store_true", help="ignore what is on screen (audio only)")
     ap.add_argument("--max-frames", type=int, default=150, help="max screen changes to read (default 150)")
+    ap.add_argument("--mask", action="append", default=[], metavar="[START-END=]IMAGE",
+                    help="black/white image: only the white area is watched and read. Repeat with time ranges, "
+                         "e.g. --mask 0:00-30:00=slides.png --mask 30:00-=demo.png (all black = skip that period)")
+    ap.add_argument("--snapshot", action="append", default=[], metavar="TIME",
+                    help="save a full-size frame at TIME (e.g. 45:00) to paint a mask on, then exit")
     ap.add_argument("--whisper-model", default=config.WHISPER_MODEL)
     ap.add_argument("--llm-model", help=f"GGUF path (default: first model in {config.MODELS_DIR})")
     ap.add_argument("--ctx", type=int, default=config.CTX_SIZE, help="LLM context size")
@@ -52,6 +58,23 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("This video has no audio track.")
     (out_dir / "source.json").write_text(json.dumps(source, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"ReelNotes: {video.name} ({ts(source['duration'])}) -> {out_dir}")
+
+    if a.snapshot:
+        from PIL import Image
+        snap_dir = out_dir / "snapshots"
+        snap_dir.mkdir(exist_ok=True)
+        for spec in a.snapshot:
+            t = parse_time(spec)
+            path = snap_dir / frame_name(t, "png")
+            Image.fromarray(grab_frame(video, t, source["width"], source["height"])).save(path)
+            print(f"  {path}")
+        print("Paint white over what should be read, black over the rest, save as PNG and pass it with --mask.")
+        return
+
+    try:
+        masks = Masks([MaskRule.parse(m) for m in a.mask], source["width"], source["height"]) if a.mask else None
+    except ValueError as e:
+        raise SystemExit(f"--mask: {e}")
 
     # 1. transcript (separate process, so Whisper's VRAM is fully freed afterwards)
     tr_json = out_dir / "transcript.json"
@@ -82,13 +105,14 @@ def main(argv: list[str] | None = None) -> None:
     with LlamaServer(config.LLAMA_SERVER, model, a.ctx, out_dir / "llama-server.log", mmproj=mmproj) as llm:
         frames: list[dict] = []
         if mmproj:
-            frames_json = out_dir / "frames.json"
-            if a.redo == "all" or not frames_json.exists():
-                print("[2/3] Reading the screen (slides, demos)…", flush=True)
-                frames = describe_frames(video, out_dir, llm, a.max_frames, a.focus)
+            cached = None if a.redo == "all" else load_cached(out_dir / "frames.json", masks.spec() if masks else None)
+            if cached is None:
+                print("[2/3] Reading the screen (slides, demos)" + (" through masks" if masks else "") + "…", flush=True)
+                frames = describe_frames(video, out_dir, llm, a.max_frames, a.focus,
+                                         source["width"], source["height"], masks)
             else:
                 print("[2/3] Screen cached.")
-                frames = json.loads(frames_json.read_text(encoding="utf-8"))
+                frames = cached
 
         print(f"[3/3] Writing notes with {model.name}…", flush=True)
         notes = make_notes(

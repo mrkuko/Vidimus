@@ -1,6 +1,7 @@
 """Transcript -> Markdown notes (map: notes per chunk, reduce: summary on top)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -173,7 +174,8 @@ def make_notes(*, llm: LlamaServer, transcript: dict, source: dict, out_dir: Pat
     chunk_dir.mkdir(exist_ok=True)
     meta_path = chunk_dir / "meta.json"
     meta = {"model": model_name, "chunk_minutes": chunk_minutes, "lang": notes_lang, "n": n,
-            "focus": focus, "frames": len(frames)}
+            "focus": focus,
+            "frames": hashlib.sha1(json.dumps(frames, sort_keys=True).encode()).hexdigest()[:12]}
     if force or not meta_path.exists() or json.loads(meta_path.read_text(encoding="utf-8")) != meta:
         for f in chunk_dir.glob("*.md"):
             f.unlink()

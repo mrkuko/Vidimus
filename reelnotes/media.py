@@ -17,12 +17,15 @@ def probe(path: Path) -> dict:
     ).stdout
     info = json.loads(out)
     fmt = info.get("format", {})
+    video = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
     return {
         "path": str(path.resolve()),
         "duration": float(fmt.get("duration", 0)),
         "size_bytes": int(fmt.get("size", 0)),
         "title": (fmt.get("tags") or {}).get("title"),
         "has_audio": any(s.get("codec_type") == "audio" for s in info.get("streams", [])),
+        "width": video.get("width"),
+        "height": video.get("height"),
     }
 
 
