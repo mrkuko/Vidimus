@@ -1,6 +1,8 @@
-# ReelNotes
+# Vidimus
 
 Turn a video file into structured Markdown notes, using only local AI.
+
+*Vidimus* is Latin for "we have seen". It was also the name for a certified written copy of a document.
 
 ```
 video.mp4 ──► speech-to-text ──► transcript with timestamps ─┐
@@ -29,8 +31,8 @@ For each video, `out/<video name>/` contains:
 ## Usage
 
 ```powershell
-.\reelnotes.cmd "C:\path\to\lecture.mp4"           # Windows
-python -m reelnotes /path/to/lecture.mp4             # any OS, from the repo folder with the venv active
+.\vidimus.cmd "C:\path\to\lecture.mp4"           # Windows
+python -m vidimus /path/to/lecture.mp4             # any OS, from the repo folder with the venv active
 ```
 
 | Flag | Effect |
@@ -52,9 +54,9 @@ python -m reelnotes /path/to/lecture.mp4             # any OS, from the repo fol
 ### Steering with `--focus`
 
 ```powershell
-.\reelnotes.cmd lecture.mp4 --redo notes --focus "Focus on technical terms and abbreviations; define each one precisely and end with a complete list of terms."
-.\reelnotes.cmd lecture.mp4 --redo notes --focus "Write it as exam prep: end with 15 review questions and their answers."
-.\reelnotes.cmd lecture.mp4 --redo notes --focus "List every command that was said or shown on screen."
+.\vidimus.cmd lecture.mp4 --redo notes --focus "Focus on technical terms and abbreviations; define each one precisely and end with a complete list of terms."
+.\vidimus.cmd lecture.mp4 --redo notes --focus "Write it as exam prep: end with 15 review questions and their answers."
+.\vidimus.cmd lecture.mp4 --redo notes --focus "List every command that was said or shown on screen."
 ```
 
 With `--redo notes`, the transcript and screen reading are reused, so only the notes are rewritten.
@@ -68,15 +70,15 @@ black = ignore it.**
 
 1. Export a frame to paint on:
    ```powershell
-   .\reelnotes.cmd lecture.mp4 --snapshot 45:00 --snapshot 1:20:00   # -> out/<video>/snapshots/*.png
+   .\vidimus.cmd lecture.mp4 --snapshot 45:00 --snapshot 1:20:00   # -> out/<video>/snapshots/*.png
    ```
 2. In any image editor, paint the area you care about white and everything else black, then save it as PNG.
    Any size works: the mask is stretched to the video's resolution.
 3. Pass it to the run. Use one mask for the whole video, or different masks for different time periods:
    ```powershell
-   .\reelnotes.cmd lecture.mp4 --mask slides.png
-   .\reelnotes.cmd lecture.mp4 --mask 0:00-30:00=slides.png --mask 30:00-=simulator.png
-   .\reelnotes.cmd lecture.mp4 --mask 0:00-5:00=black.png --mask 5:00-=slides.png   # all black = skip that period
+   .\vidimus.cmd lecture.mp4 --mask slides.png
+   .\vidimus.cmd lecture.mp4 --mask 0:00-30:00=slides.png --mask 30:00-=simulator.png
+   .\vidimus.cmd lecture.mp4 --mask 0:00-5:00=black.png --mask 5:00-=slides.png   # all black = skip that period
    ```
 
 Times are `H:MM:SS`, `M:SS` or seconds. Leave out the start or end for "from the beginning" or "to the end".
@@ -91,7 +93,7 @@ screen reading faster (fewer image tokens). After you change the masks, the scre
 2. **Read the screen.** Only keyframes are decoded, so a 1–2 hour video takes seconds. A frame is kept when the screen changed
    and the next keyframe looks the same, so transitions are skipped. The vision model reads each kept frame. Frames with
    nothing informative are dropped, and so are repeats of the same slide.
-3. **Write notes.** ReelNotes starts [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` with 4 parallel slots.
+3. **Write notes.** Vidimus starts [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` with 4 parallel slots.
    The transcript is split into ~8-minute parts, and each part is written up with the slides shown during it (map). A final call
    writes the summary on top (reduce). The server is stopped at the end.
 
@@ -123,8 +125,8 @@ On Windows with an NVIDIA GPU, get both of these from the same release and unzip
 
 Pick a CUDA version your driver supports (`nvidia-smi` shows it top right). RTX 50-series (Blackwell) cards need CUDA 12.8 or newer.
 
-ReelNotes looks for `tools/llama.cpp/llama-server(.exe)` first, then for `llama-server` on `PATH`.
-You can also set `REELNOTES_LLAMA_SERVER` to its full path.
+Vidimus looks for `tools/llama.cpp/llama-server(.exe)` first, then for `llama-server` on `PATH`.
+You can also set `VIDIMUS_LLAMA_SERVER` to its full path.
 
 ### 3. LLM (GGUF)
 
@@ -135,12 +137,12 @@ It also has a vision encoder, so the same model reads the screen. Download from
 - `UD-Q4_K_M/` – both shards (`…-00001-of-00002.gguf`, `…-00002-of-00002.gguf`), ~35 GB
 - `mmproj-F16.gguf` – the vision encoder, 0.9 GB (skip it if you only want audio)
 
-Put them in `~/.cache/reelnotes/models/` (Windows: `%USERPROFILE%\.cache\reelnotes\models\`), or point `REELNOTES_MODELS`
+Put them in `~/.cache/vidimus/models/` (Windows: `%USERPROFILE%\.cache\vidimus\models\`), or point `VIDIMUS_MODELS`
 at another folder. For example, with the Hugging Face CLI:
 
 ```powershell
 pip install -U huggingface_hub
-hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" "mmproj-F16.gguf" --local-dir "$env:USERPROFILE\.cache\reelnotes\models"
+hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" "mmproj-F16.gguf" --local-dir "$env:USERPROFILE\.cache\vidimus\models"
 ```
 
 Tips:
@@ -157,7 +159,7 @@ Tips:
 |---|---|
 | `Library cublas64_12.dll is not found` | `pip install nvidia-cublas-cu12` (in `requirements.txt`). CTranslate2 is built for CUDA 12, and a newer driver runs it fine. |
 | `no kernel image is available` | Your llama.cpp build is too old for your GPU: use a newer CUDA build |
-| Odd Cyrillic letters in Slovak/Czech notes | Already prevented by a grammar for Latin-script languages. If it shows up in another language, add the language code to `LATIN_SCRIPT` in `reelnotes/notes.py`. |
+| Odd Cyrillic letters in Slovak/Czech notes | Already prevented by a grammar for Latin-script languages. If it shows up in another language, add the language code to `LATIN_SCRIPT` in `vidimus/notes.py`. |
 | Notes stopped mid-sentence | Raise `--ctx`, or lower `--chunk-minutes` |
 
 ## Limitations

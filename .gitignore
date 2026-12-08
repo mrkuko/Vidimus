@@ -1,5 +1,5 @@
 # Personal files: anything starting with "_" in the repo root (e.g. _notes.md).
-# Root-only on purpose: a bare "_*" would also ignore reelnotes/__init__.py and __main__.py.
+# Root-only on purpose: a bare "_*" would also ignore vidimus/__init__.py and __main__.py.
 /_*
 
 # Results (transcripts, screenshots and notes of your videos)

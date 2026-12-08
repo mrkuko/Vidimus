@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # LLM weights live on the SSD: Qwen4's n-gram "Engram" table is memory-mapped and read
 # at random during generation, which is slow on a spinning disk.
-MODELS_DIR = Path(os.environ.get("REELNOTES_MODELS", Path.home() / ".cache" / "reelnotes" / "models"))
+MODELS_DIR = Path(os.environ.get("VIDIMUS_MODELS", Path.home() / ".cache" / "vidimus" / "models"))
 
 
 def _default_llama_server() -> Path:
@@ -22,8 +22,8 @@ def _default_llama_server() -> Path:
     return Path(found) if found else ROOT / "tools" / "llama.cpp" / "llama-server.exe"
 
 
-LLAMA_SERVER = Path(os.environ.get("REELNOTES_LLAMA_SERVER") or _default_llama_server())
-OUT_DIR = Path(os.environ.get("REELNOTES_OUT", ROOT / "out"))
+LLAMA_SERVER = Path(os.environ.get("VIDIMUS_LLAMA_SERVER") or _default_llama_server())
+OUT_DIR = Path(os.environ.get("VIDIMUS_OUT", ROOT / "out"))
 
 WHISPER_MODEL = "large-v3"  # turbo is faster but noticeably worse on Slovak/Czech
 CTX_SIZE = 65536  # shared by the parallel slots; Qwen4's KV cache is small
@@ -45,7 +45,7 @@ def find_llm_model(explicit: str | None = None) -> Path:
         if "mmproj" not in p.name.lower() and ("-of-" not in p.name or "-00001-of-" in p.name)
     )
     if not candidates:
-        raise SystemExit(f"No .gguf model in {MODELS_DIR}. Pass --llm-model or set REELNOTES_MODELS.")
+        raise SystemExit(f"No .gguf model in {MODELS_DIR}. Pass --llm-model or set VIDIMUS_MODELS.")
     return candidates[0]
 
 

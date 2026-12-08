@@ -1,4 +1,4 @@
-"""reelnotes VIDEO  ->  out/<name>/{transcript.json, transcript.md, notes.md}"""
+"""vidimus VIDEO  ->  out/<name>/{transcript.json, transcript.md, notes.md}"""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ def slugify(name: str) -> str:
 
 def main(argv: list[str] | None = None) -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(prog="reelnotes", description="Video -> transcript -> Markdown notes, fully local.")
+    ap = argparse.ArgumentParser(prog="vidimus", description="Video -> transcript -> Markdown notes, fully local.")
     ap.add_argument("video", type=Path)
     ap.add_argument("--out", type=Path, help=f"output folder (default: {config.OUT_DIR}\\<video name>)")
     ap.add_argument("--language", help="spoken language code, e.g. sk, cs, en (default: auto-detect)")
@@ -57,7 +57,7 @@ def main(argv: list[str] | None = None) -> None:
     if not source["has_audio"]:
         raise SystemExit("This video has no audio track.")
     (out_dir / "source.json").write_text(json.dumps(source, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"ReelNotes: {video.name} ({ts(source['duration'])}) -> {out_dir}")
+    print(f"Vidimus: {video.name} ({ts(source['duration'])}) -> {out_dir}")
 
     if a.snapshot:
         from PIL import Image
@@ -80,7 +80,7 @@ def main(argv: list[str] | None = None) -> None:
     tr_json = out_dir / "transcript.json"
     if a.redo == "all" or not tr_json.exists():
         print(f"[1/3] Transcribing with Whisper {a.whisper_model}…", flush=True)
-        cmd = [sys.executable, "-m", "reelnotes.transcribe", str(video), str(tr_json),
+        cmd = [sys.executable, "-m", "vidimus.transcribe", str(video), str(tr_json),
                "--model", a.whisper_model]
         if a.language:
             cmd += ["--language", a.language]

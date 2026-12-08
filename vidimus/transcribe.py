@@ -1,6 +1,6 @@
 """Speech -> timestamped transcript with faster-whisper.
 
-Run as its own process (python -m reelnotes.transcribe VIDEO OUT.json) so that all GPU
+Run as its own process (python -m vidimus.transcribe VIDEO OUT.json) so that all GPU
 memory is released when it exits, before the LLM is loaded.
 """
 from __future__ import annotations
