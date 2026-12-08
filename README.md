@@ -1,0 +1,141 @@
+# ReelNotes
+
+Turn a video file into structured Markdown notes, using only local AI.
+
+```
+video.mp4 ──► speech-to-text ──► transcript with timestamps ─┐
+          └─► screen changes ─► what's on the slides/screen ─┴─► LLM ──► notes.md (+ screenshots)
+```
+
+- **Fully local:** no cloud APIs and no uploads. Whisper and the LLM both run on your GPU.
+- **All in one:** one command, from the video file to finished notes. Nothing to prepare by hand.
+- **Reads the screen:** slides, diagrams, code and app demos are read by a vision model. They fix the spelling of
+  terms the speech recognition got wrong, and the important slides are embedded as images.
+- **Steerable:** `--focus "…"` tells the model what to pay attention to.
+- **Any language** Whisper knows. The notes are written in the video's language unless you choose another.
+
+## Output
+
+For each video, `out/<video name>/` contains:
+
+| File | What |
+|---|---|
+| `notes.md` | Title, TL;DR, key takeaways, action items & deadlines, terms, contents, then detailed notes with `[H:MM:SS]` timestamps and embedded slides |
+| `transcript.md` / `transcript.json` | The full timestamped transcript |
+| `frames/`, `frames.json` | Kept screenshots and what the vision model read on each |
+| `chunks/`, `summary.md` | Cached LLM outputs. A rerun only redoes what's missing. |
+| `llama-server.log` | For debugging the LLM stage |
+
+## Usage
+
+```powershell
+.\reelnotes.cmd "C:\path\to\lecture.mp4"           # Windows
+python -m reelnotes /path/to/lecture.mp4             # any OS, from the repo folder with the venv active
+```
+
+| Flag | Effect |
+|---|---|
+| `--focus "…"` | Extra instructions, appended to every prompt with priority (see below) |
+| `--notes-lang en` | Language of the notes (default: same as the video) |
+| `--language sk` | Spoken language (default: auto-detect) |
+| `--hint "Cisco, OSPF, VLAN"` | Domain words that help speech recognition spell technical terms |
+| `--no-frames` | Audio only: don't read the screen (faster) |
+| `--max-frames 150` | Cap on how many screen changes are read |
+| `--redo notes` / `--redo all` | Ignore cached results |
+| `--transcribe-only` | Stop after the transcript |
+| `--llm-model PATH.gguf` | Use a different GGUF model |
+| `--whisper-model large-v3-turbo` | Use a different Whisper model |
+| `--ctx 65536`, `--chunk-minutes 8` | LLM context size, and transcript minutes per notes chunk |
+
+### Steering with `--focus`
+
+```powershell
+.\reelnotes.cmd lecture.mp4 --redo notes --focus "Focus on technical terms and abbreviations; define each one precisely and end with a complete list of terms."
+.\reelnotes.cmd lecture.mp4 --redo notes --focus "Write it as exam prep: end with 15 review questions and their answers."
+.\reelnotes.cmd lecture.mp4 --redo notes --focus "List every command that was said or shown on screen."
+```
+
+With `--redo notes`, the transcript and screen reading are reused, so only the notes are rewritten.
+Requests for whole-document sections (a list of terms, review questions) go into the summary once, not into every part.
+
+## How it works
+
+1. **Transcribe.** ffmpeg decodes the audio and [faster-whisper](https://github.com/SYSTRAN/faster-whisper) `large-v3`
+   transcribes it on the GPU (batched, with VAD). This runs in its own process, so its VRAM is freed before the LLM loads.
+2. **Read the screen.** Only keyframes are decoded, so a 1–2 hour video takes seconds. A frame is kept when the screen changed
+   and the next keyframe looks the same, so transitions are skipped. The vision model reads each kept frame. Frames with
+   nothing informative are dropped, and so are repeats of the same slide.
+3. **Write notes.** ReelNotes starts [llama.cpp](https://github.com/ggml-org/llama.cpp)'s `llama-server` with 4 parallel slots.
+   The transcript is split into ~8-minute parts, and each part is written up with the slides shown during it (map). A final call
+   writes the summary on top (reduce). The server is stopped at the end.
+
+Measured on a Ryzen 9 9900X, 64 GB RAM and RTX 5070 Ti 16 GB, for a 1h42m lecture with slides: transcript in ~70 s,
+screen reading in ~10 min (60 frames), notes in ~8 min. With `--no-frames`, the whole run takes ~7 min.
+
+## Setup
+
+Requirements: an NVIDIA GPU (12–16 GB VRAM recommended, ≥ 32 GB RAM for the default model),
+Python 3.10+, and [ffmpeg](https://ffmpeg.org/) on `PATH`.
+The models are **not** included in this repo. Download them as described below.
+
+### 1. Python environment
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt     # Linux/macOS: .venv/bin/python -m pip ...
+```
+
+The Whisper model (~3 GB) downloads itself to the Hugging Face cache on the first run.
+
+### 2. llama.cpp
+
+Download a prebuilt `llama-server` from the [llama.cpp releases](https://github.com/ggml-org/llama.cpp/releases).
+On Windows with an NVIDIA GPU, get both of these from the same release and unzip them into `tools/llama.cpp/`:
+
+- `llama-<build>-bin-win-cuda-<version>-x64.zip`
+- `cudart-llama-bin-win-cuda-<version>-x64.zip`
+
+Pick a CUDA version your driver supports (`nvidia-smi` shows it top right). RTX 50-series (Blackwell) cards need CUDA 12.8 or newer.
+
+ReelNotes looks for `tools/llama.cpp/llama-server(.exe)` first, then for `llama-server` on `PATH`.
+You can also set `REELNOTES_LLAMA_SERVER` to its full path.
+
+### 3. LLM (GGUF)
+
+The default is **Qwen4-35B-A3B**: a mixture-of-experts model with only 3B parameters active per token, so it's fast.
+It also has a vision encoder, so the same model reads the screen. Download from
+[unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF):
+
+- `UD-Q4_K_M/` – both shards (`…-00001-of-00002.gguf`, `…-00002-of-00002.gguf`), ~35 GB
+- `mmproj-F16.gguf` – the vision encoder, 0.9 GB (skip it if you only want audio)
+
+Put them in `~/.cache/reelnotes/models/` (Windows: `%USERPROFILE%\.cache\reelnotes\models\`), or point `REELNOTES_MODELS`
+at another folder. For example, with the Hugging Face CLI:
+
+```powershell
+pip install -U huggingface_hub
+hf download unsloth/Qwen4-35B-A3B-GGUF --include "UD-Q4_K_M/*" "mmproj-F16.gguf" --local-dir "$env:USERPROFILE\.cache\reelnotes\models"
+```
+
+Tips:
+- **Keep the model on an SSD.** Qwen4's n-gram "Engram" table is memory-mapped and read at random while generating,
+  which is slow on a hard disk.
+- `llama-server --fit on` splits the model between VRAM and RAM automatically, so there are no layer counts to tune.
+- The first `.gguf` in the models folder is used (`mmproj*` files are recognised as vision encoders).
+  For another model, pass `--llm-model`. With less memory, a smaller model such as
+  [MiniCPM5-15B-A2.5B](https://huggingface.co/bartowski/MiniCPM5-15B-A2.5B-GGUF) fits fully in VRAM.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Library cublas64_12.dll is not found` | `pip install nvidia-cublas-cu12` (in `requirements.txt`). CTranslate2 is built for CUDA 12, and a newer driver runs it fine. |
+| `no kernel image is available` | Your llama.cpp build is too old for your GPU: use a newer CUDA build |
+| Odd Cyrillic letters in Slovak/Czech notes | Already prevented by a grammar for Latin-script languages. If it shows up in another language, add the language code to `LATIN_SCRIPT` in `reelnotes/notes.py`. |
+| Notes stopped mid-sentence | Raise `--ctx`, or lower `--chunk-minutes` |
+
+## Limitations
+
+- The LLM can add facts that are not in the video, or get a definition wrong. Check anything important against the transcript.
+- Speaker names (diarization) are not supported yet.
+- Input is a local file. Download online videos first, for example with `yt-dlp`.
