@@ -15,6 +15,7 @@ video.mp4 ──► speech-to-text ──► transcript with timestamps ─┐
   terms the speech recognition got wrong, and the important slides are embedded as images.
 - **Steerable:** `--focus "…"` tells the model what to pay attention to.
 - **Any language** Whisper knows. The notes are written in the video's language unless you choose another.
+- **Audio files too** (mp3, m4a, wav, flac…): there is no picture, so the screen step is skipped automatically.
 
 ## Output
 
@@ -41,7 +42,7 @@ python -m vidimus /path/to/lecture.mp4             # any OS, from the repo folde
 | `--notes-lang en` | Language of the notes (default: same as the video) |
 | `--language sk` | Spoken language (default: auto-detect) |
 | `--hint "Cisco, OSPF, VLAN"` | Domain words that help speech recognition spell technical terms |
-| `--no-frames` | Audio only: don't read the screen (faster) |
+| `--no-frames` | Speech only: don't read the screen (faster). Automatic for audio files. |
 | `--max-frames 150` | Cap on how many screen changes are read |
 | `--mask [START-END=]IMAGE` | Only watch and read the white area of a black/white image. Repeat it for different periods (see below). |
 | `--snapshot 45:00` | Save a full-size frame to paint a mask on, then exit |
@@ -61,7 +62,8 @@ It runs only on your machine (`127.0.0.1`) and needs no internet.
 .\vidimus-web.cmd                                              # or: python -m vidimus.web  (--port 8765, --no-browser)
 ```
 
-- **New run:** the same options as the CLI. **Screen areas** replace painting mask images by hand:
+- **New run:** the same options as the CLI. The mode is **Speech + screen** or **Speech only**. Speech only is faster,
+  and it is the only mode for audio files. **Screen areas** replace painting mask images by hand:
   - Drag on the picture to mark the part to read. Move it or resize it by its corners.
   - The timeline below the picture shows the **periods**. Click or drag it to move through the video. Drag a period's
     edges to change it, or type the times. Periods never overlap. A new period that would start inside another one

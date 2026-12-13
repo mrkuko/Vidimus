@@ -58,6 +58,12 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("This video has no audio track.")
     (out_dir / "source.json").write_text(json.dumps(source, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Vidimus: {video.name} ({ts(source['duration'])}) -> {out_dir}")
+    if not source["width"]:  # an audio file: there is no picture to read
+        if a.snapshot or a.mask:
+            raise SystemExit("--snapshot and --mask need a picture, and this file is audio only.")
+        if not a.no_frames:
+            print("  audio only: the screen step is skipped")
+        a.no_frames = True
 
     if a.snapshot:
         from PIL import Image

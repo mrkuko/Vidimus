@@ -41,6 +41,7 @@ OUT_DIR = config.OUT_DIR
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 VIDEO_EXT = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".mpg", ".mpeg", ".wmv", ".flv", ".ts"}
+AUDIO_EXT = {".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac", ".wma"}
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 STAGE_NAMES = ("Transcript", "Screen", "Notes")
 
@@ -112,8 +113,9 @@ def browse(path: str = ""):
                 if e.is_dir():
                     if not e.name.startswith((".", "$")):
                         entries.append({"name": e.name, "type": "dir", "path": e.path})
-                elif Path(e.name).suffix.lower() in VIDEO_EXT:
-                    entries.append({"name": e.name, "type": "file", "path": e.path, "size": e.stat().st_size})
+                elif (ext := Path(e.name).suffix.lower()) in VIDEO_EXT | AUDIO_EXT:
+                    entries.append({"name": e.name, "type": "file", "path": e.path, "size": e.stat().st_size,
+                                    "media": "audio" if ext in AUDIO_EXT else "video"})
             except OSError:
                 continue
     except PermissionError:
@@ -129,16 +131,19 @@ def browse(path: str = ""):
 @app.get("/api/probe")
 def api_probe(path: str):
     p, info = _media_info(path)
-    if not info["width"]:
-        raise HTTPException(400, "This file has no video track.")
+    if not info["has_audio"]:
+        raise HTTPException(400, "This file has no audio track, so there is nothing to transcribe.")
     out = OUT_DIR / slugify(p.stem)
     return {"name": p.name, "duration": info["duration"], "width": info["width"], "height": info["height"],
-            "has_audio": info["has_audio"], "out_name": out.name, "has_notes": (out / "notes.md").is_file()}
+            "has_video": bool(info["width"]), "has_audio": info["has_audio"],
+            "out_name": out.name, "has_notes": (out / "notes.md").is_file()}
 
 
 @app.get("/api/frame")
 def api_frame(path: str, t: float = 0.0, w: int = 1280):
     p, info = _media_info(path)
+    if not info["width"]:
+        raise HTTPException(400, "This file has no picture.")
     t = min(max(t, 0.0), max(info["duration"] - 0.2, 0.0))
     try:
         rgb = grab_frame(p, t, info["width"], info["height"])
@@ -315,7 +320,9 @@ def start_job(body: JobIn):
             raise HTTPException(409, "A run is already in progress.")
         video, info = _media_info(body.video)
         if not info["has_audio"]:
-            raise HTTPException(400, "This video has no audio track.")
+            raise HTTPException(400, "This file has no audio track.")
+        if not info["width"]:  # audio file: speech only, whatever the form says
+            body.no_frames = True
         out_dir = OUT_DIR / slugify(video.stem)
         out_dir.mkdir(parents=True, exist_ok=True)
 

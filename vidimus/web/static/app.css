@@ -53,7 +53,11 @@ a { color: var(--accent); }
 .work-inner { max-width: 1600px; margin: 0 auto; padding: 20px 28px 36px; }
 .work-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .work-head h2 { margin: 0; }
-.work.off .work-inner > :not(.work-head) { opacity: .4; pointer-events: none; }
+.work.off #screenTools > :not(.work-head) { opacity: .4; pointer-events: none; }
+.audio-panel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 340px; padding: 40px 24px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+.audio-panel svg { width: 40px; height: 40px; color: var(--accent); }
+.audio-panel b { color: var(--text); font-size: 16px; font-weight: 600; }
+.audio-panel span { max-width: 460px; }
 @media (max-width: 1000px) {
   html, body { height: auto; }
   .shell { grid-template-columns: 1fr; }
@@ -81,6 +85,18 @@ input[type="checkbox"] { width: auto; accent-color: var(--accent); }
 .btn.danger { color: var(--err); }
 .btn.sm { padding: 4px 10px; font-size: 12.5px; }
 .btn.block { width: 100%; padding: 10px; }
+
+/* mode switch */
+.seg { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.seg label { position: relative; cursor: pointer; }
+.seg label + label { border-left: 1px solid var(--line); }
+.seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg span { display: block; padding: 7px 10px; text-align: center; font-size: 13px; color: var(--muted); }
+.seg input:checked + span { background: color-mix(in srgb, var(--accent) 20%, var(--panel2)); color: var(--text); font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.seg input:disabled, .seg input:disabled + span { cursor: not-allowed; opacity: .4; }
+.mode-note { margin: 6px 0 12px; font-size: 12.5px; }
+.work-off { flex-basis: 100%; color: var(--warn); font-size: 13px; }
 
 /* ---------------------------------------------------------------- run progress (sidebar footer) */
 .run-box { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }

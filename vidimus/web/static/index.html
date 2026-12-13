@@ -9,6 +9,7 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4h3.6l1.7 2h7.7A1.5 1.5 0 0 1 18 7.5v7a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5z" fill="currentColor"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 20 20"><path d="M15 3v9.2A2.8 2.8 0 1 1 13.5 9.7V6.1L8 7.3v6.9A2.8 2.8 0 1 1 6.5 11.7V5.1z" fill="currentColor"/></symbol>
   <symbol id="i-film" viewBox="0 0 20 20"><path d="M4 3h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm1.5 2v2h2V5zm7 0v2h2V5zM5.5 13v2h2v-2zm7 0v2h2v-2zM8 8v4l4-2z" fill="currentColor"/></symbol>
 </svg>
 
@@ -74,7 +75,11 @@
 
       <section class="sec">
         <h2>Options</h2>
-        <label class="check"><input type="checkbox" id="readScreen" checked> Read the screen (slides, demos)</label>
+        <div class="seg" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="screen" checked><span>Speech + screen</span></label>
+          <label><input type="radio" name="mode" value="audio"><span>Speech only</span></label>
+        </div>
+        <p id="modeNote" class="note mode-note"></p>
         <div class="two">
           <label class="field">
             <span>Max screen changes</span>
@@ -113,9 +118,17 @@
 
   <section class="work">
     <div class="work-inner">
+      <div id="audioPanel" class="audio-panel" hidden>
+        <svg><use href="#i-audio"/></svg>
+        <b>Audio file</b>
+        <span>There is no picture, so the notes are made from the speech only. Focus, hint words and languages on the left still apply.</span>
+      </div>
+
+      <div id="screenTools">
       <div class="work-head">
         <h2>Screen areas</h2>
         <span class="muted">Optional. Mark periods on the timeline and draw which part of the picture to read in each.</span>
+        <span id="workOff" class="work-off" hidden></span>
       </div>
 
       <div id="frameWrap" class="frame-wrap empty">
@@ -144,6 +157,7 @@
 
       <div id="periods" class="periods"></div>
       <p class="note">Periods never overlap. Any time outside a period reads the whole screen.</p>
+      </div>
     </div>
   </section>
 </main>

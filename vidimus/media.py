@@ -17,7 +17,9 @@ def probe(path: Path) -> dict:
     ).stdout
     info = json.loads(out)
     fmt = info.get("format", {})
-    video = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
+    # a cover image in an mp3/m4a is reported as a video stream: that is not a picture to read
+    video = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"
+                  and not (s.get("disposition") or {}).get("attached_pic")), {})
     return {
         "path": str(path.resolve()),
         "duration": float(fmt.get("duration", 0)),

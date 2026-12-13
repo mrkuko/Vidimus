@@ -73,22 +73,47 @@ function setStatus(kind, text) {
 const FIELDS = { video: "#video", focus: "#focus", hint: "#hint", language: "#language", notesLang: "#notesLang", maxFrames: "#maxFrames" };
 function saveForm() {
   const d = Object.fromEntries(Object.entries(FIELDS).map(([k, s]) => [k, $(s).value]));
-  d.readScreen = $("#readScreen").checked;
+  d.mode = state.preferScreen ? "screen" : modeValue(); // what the user chose, not what an audio file forced
   localStorage.setItem("vidimus.form", JSON.stringify(d));
 }
 function restoreForm() {
   try {
     const d = JSON.parse(localStorage.getItem("vidimus.form") || "{}");
     for (const [k, s] of Object.entries(FIELDS)) if (d[k] !== undefined) $(s).value = d[k];
-    if (d.readScreen !== undefined) $("#readScreen").checked = d.readScreen;
+    const mode = d.mode || (d.readScreen === false ? "audio" : "screen");
+    $(`input[name="mode"][value="${mode === "audio" ? "audio" : "screen"}"]`).checked = true;
   } catch { /* ignore */ }
 }
-for (const s of ["#focus", "#hint", "#language", "#notesLang", "#maxFrames", "#readScreen"]) $(s).addEventListener("change", saveForm);
-$("#readScreen").addEventListener("change", () => {
-  const on = $("#readScreen").checked;
+for (const s of ["#focus", "#hint", "#language", "#notesLang", "#maxFrames"]) $(s).addEventListener("change", saveForm);
+
+/* mode: speech + screen, or speech only (always the case for an audio file) */
+const modeValue = () => $('input[name="mode"]:checked').value;
+const isAudioFile = () => !!state.info && !state.info.has_video;
+const readScreen = () => modeValue() === "screen" && !isAudioFile();
+function applyMode() {
+  const audioFile = isAudioFile();
+  const screenRadio = $('input[name="mode"][value="screen"]');
+  if (audioFile && screenRadio.checked) { // show "Speech only" for an audio file, and give the choice back later
+    state.preferScreen = true;
+    $('input[name="mode"][value="audio"]').checked = true;
+  } else if (!audioFile && state.preferScreen) {
+    state.preferScreen = false;
+    screenRadio.checked = true;
+  }
+  screenRadio.disabled = audioFile;
+  const on = readScreen();
+  $("#audioPanel").hidden = !audioFile;
+  $("#screenTools").hidden = audioFile;
+  $("#modeNote").textContent = audioFile ? "This is an audio file, so only the speech is used."
+    : on ? "Also reads slides, code and demos on screen, and adds the key slides to the notes."
+    : "Only the speech is used: faster, and the screen areas are ignored.";
   $("#view-run .work").classList.toggle("off", !on);
+  $("#workOff").hidden = on;
+  $("#workOff").textContent = audioFile ? "Audio file: there is no picture to read." : "Speech only: the screen is not read.";
   $("#maxFrames").disabled = !on;
-});
+  $("#frameWrap .placeholder").textContent = audioFile ? "Audio only · no picture" : "Choose a video to preview its frames";
+}
+$$('input[name="mode"]').forEach((r) => r.addEventListener("change", () => { state.preferScreen = false; applyMode(); saveForm(); }));
 
 /* periods are remembered per video */
 const periodsKey = () => "vidimus.periods:" + (state.info?.path || "");
@@ -120,8 +145,14 @@ async function loadVideo(raw) {
     info.path = path;
     state.info = info;
     showVideoInfo();
-    $("#frameWrap").style.setProperty("--ar", info.width / info.height);
-    $("#frameWrap").classList.remove("empty");
+    applyMode();
+    if (info.has_video) {
+      $("#frameWrap").style.setProperty("--ar", info.width / info.height);
+      $("#frameWrap").classList.remove("empty");
+    } else {
+      $("#frameWrap").style.removeProperty("--ar");
+      $("#frameWrap").classList.add("empty");
+    }
     if (prev !== path) { loadPeriods(); state.time = 0; }
     $("#tlTrack").setAttribute("aria-valuemax", Math.floor(info.duration));
     renderAll();
@@ -136,13 +167,14 @@ async function loadVideo(raw) {
 
 function showVideoInfo() {
   const i = state.info;
-  $("#videoInfo").innerHTML = `${esc(i.name)} · ${fmtTime(i.duration)} · ${i.width}×${i.height}` +
+  $("#videoInfo").innerHTML = `${esc(i.name)} · ${fmtTime(i.duration)} · ${i.has_video ? `${i.width}×${i.height}` : "audio only"}` +
     (i.has_notes ? ` · <a href="#library/${enc(i.out_name)}">notes exist</a>` : "");
 }
 
 function setFrameEmpty() {
   $("#frameWrap").classList.add("empty");
   state.periods = [];
+  applyMode();
   renderAll();
 }
 
@@ -156,7 +188,7 @@ function setTime(t) {
   frameTimer = setTimeout(showFrame, 110);
 }
 function showFrame() {
-  if (!state.info) return;
+  if (!state.info?.has_video) return;
   $("#frameWrap").classList.add("loading");
   $("#frame").src = `/api/frame?path=${enc(state.info.path)}&t=${state.time}`;
 }
@@ -176,7 +208,7 @@ async function browse(path) {
     $("#bUp").dataset.path = d.parent ?? "";
     $("#bList").innerHTML = d.entries.length
       ? d.entries.map((e) =>
-          `<li data-type="${e.type}" data-path="${esc(e.path)}"><svg><use href="#i-${e.type === "dir" ? "folder" : "film"}"/></svg>` +
+          `<li data-type="${e.type}" data-path="${esc(e.path)}"><svg><use href="#i-${e.type === "dir" ? "folder" : e.media === "audio" ? "audio" : "film"}"/></svg>` +
           `<span class="nm">${esc(e.name)}</span>${e.size ? `<span class="sz">${fmtSize(e.size)}</span>` : ""}</li>`).join("")
       : `<li class="empty">No folders or videos here</li>`;
   } catch (e) {
@@ -326,7 +358,7 @@ function markActive() {
   $$(".tl-seg").forEach((el) => el.classList.toggle("active", Number(el.dataset.i) === a));
   $$(".period[data-i]").forEach((el) => el.classList.toggle("active", Number(el.dataset.i) === a));
   const chip = $("#frameChip"), p = state.periods[a];
-  chip.hidden = !state.info;
+  chip.hidden = !state.info?.has_video;
   chip.textContent = !p ? "Whole screen · no period here"
     : `Period ${a + 1} · ${fmtTime(p.start)}–${fmtTime(p.end)} · ` +
       (p.kind === "skip" ? "skipped" : p.rect ? "reading the marked area" : "drag on the picture to mark the area");
@@ -589,7 +621,7 @@ function setBusyUI() {
 }
 
 function collectMasks() {
-  if (!$("#readScreen").checked) return [];
+  if (!readScreen()) return [];
   return state.periods.map((p, i) => {
     if (p.kind === "region" && !p.rect) throw new Error(`Period ${i + 1} has no area yet: draw it on the picture, or set it to "Skip the screen".`);
     return { start: p.start, end: p.end >= D() - 0.5 ? null : p.end, kind: p.kind, rect: p.kind === "region" ? p.rect : null };
@@ -610,7 +642,7 @@ $("#start").addEventListener("click", async () => {
       hint: $("#hint").value,
       language: $("#language").value,
       notes_lang: $("#notesLang").value,
-      no_frames: !$("#readScreen").checked,
+      no_frames: !readScreen(),
       max_frames: Number($("#maxFrames").value) || 150,
       redo: $("#redo").value,
       masks: collectMasks(),
@@ -732,7 +764,7 @@ $("#note").addEventListener("click", (e) => { if (e.target.tagName === "IMG") wi
 
 (async function init() {
   restoreForm();
-  $("#readScreen").dispatchEvent(new Event("change"));
+  applyMode();
   renderAll();
   try {
     const h = await api("/api/health");

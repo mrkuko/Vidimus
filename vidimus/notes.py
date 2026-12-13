@@ -29,11 +29,11 @@ META_LABELS = {
 }
 
 SYSTEM = (
-    "You are an expert note-taker. You turn raw speech-recognition transcripts of videos into "
+    "You are an expert note-taker. You turn raw speech-recognition transcripts of recordings (lectures, talks, meetings) into "
     "accurate, well-structured notes in Markdown. You never invent facts that are not in the transcript."
 )
 
-MAP_PROMPT = """Below is part {i} of {n} of an automatic transcript of a video ({start}–{end}). Each line starts with a [H:MM:SS] timestamp.
+MAP_PROMPT = """Below is part {i} of {n} of an automatic transcript of a recording ({start}–{end}). Each line starts with a [H:MM:SS] timestamp.
 The transcript comes from speech recognition, so it contains mis-heard words and misspellings: fix obvious errors from context (especially technical terms and product names) and write in correct {lang} spelling. If something is unclear, leave it out rather than guess.
 
 Write detailed notes for THIS part only, in {lang}:
@@ -66,12 +66,12 @@ Extra instructions from the user. Let them shape what you emphasise and how you 
 Requests for whole-document sections (summaries, complete lists, glossaries, question sets) are handled separately at the end: do not add such sections here, and use only `###` headings.
 {focus}"""
 
-REDUCE_PROMPT = """Below are detailed notes made from consecutive parts of one video ({duration} long). Write the summary block that goes at the top of the final document, in {lang}.{translate} Use this structure:
+REDUCE_PROMPT = """Below are detailed notes made from consecutive parts of one recording ({duration} long). Write the summary block that goes at the top of the final document, in {lang}.{translate} Use this structure:
 
-# <a short, descriptive title for the video>
+# <a short, descriptive title for the recording>
 
 ## {h0}
-3–7 bullets: what the video is about and its most important points.
+3–7 bullets: what the recording is about and its most important points.
 
 ## {h1}
 The 5–12 most important facts, ideas or conclusions. Each one specific, ending with a [H:MM:SS] timestamp.
