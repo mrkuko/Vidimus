@@ -51,6 +51,27 @@ python -m vidimus /path/to/lecture.mp4             # any OS, from the repo folde
 | `--whisper-model large-v3-turbo` | Use a different Whisper model |
 | `--ctx 65536`, `--chunk-minutes 8` | LLM context size, and transcript minutes per notes chunk |
 
+### Web UI
+
+A small local web interface for the same pipeline: pick a video, type the focus, draw the screen areas to read, and watch the progress.
+It runs only on your machine (`127.0.0.1`) and needs no internet.
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-web.txt   # once
+.\vidimus-web.cmd                                              # or: python -m vidimus.web  (--port 8765, --no-browser)
+```
+
+- **New run:** the same options as the CLI. **Screen areas** replace painting mask images by hand:
+  - Drag on the picture to mark the part to read. Move it or resize it by its corners.
+  - The timeline below the picture shows the **periods**. Click or drag it to move through the video. Drag a period's
+    edges to change it, or type the times. Periods never overlap. A new period that would start inside another one
+    starts at that period's end.
+  - Time outside every period reads the whole screen, so you only mark what differs. A period can also skip the screen.
+  - Vidimus writes the black/white masks itself and remembers the periods for each video.
+- **Notes:** all finished results are listed and rendered with their slides. Download the Markdown or open the folder.
+- A run is a normal `python -m vidimus` process, so the CLI and the UI share the same cache and output folders.
+  Cancel stops Whisper, ffmpeg and `llama-server` together. Only one run at a time, since they share the GPU.
+
 ### Steering with `--focus`
 
 ```powershell
@@ -81,7 +102,8 @@ black = ignore it.**
    .\vidimus.cmd lecture.mp4 --mask 0:00-5:00=black.png --mask 5:00-=slides.png   # all black = skip that period
    ```
 
-Times are `H:MM:SS`, `M:SS` or seconds. Leave out the start or end for "from the beginning" or "to the end".
+Times are `H:MM:SS`, `M:SS` or seconds. Leave out the end for "to the end" (`30:00-`). Write `0:00` for the beginning,
+because a value starting with `-` would be read as a flag.
 The first matching rule wins, and where none matches the whole frame is used. Screen changes are detected inside the
 white area only. The vision model and the screenshots in the notes get the frame cropped to it, which also makes
 screen reading faster (fewer image tokens). After you change the masks, the screen is read again automatically.
